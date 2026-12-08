@@ -239,6 +239,7 @@ dist/docs/：与主系统一起部署的 /docs 子页面
 | `components/gateway/GatewayCenter.tsx` | 通信网关展示与配置入口。 |
 | `components/integration/IntegrationCenter.tsx` | 外部系统集成入口。 |
 | `components/seats/SeatManager.tsx` | 智呼坐席管理，关联机器人与坐席能力。 |
+| `components/seats/InboundBurstPrototype.tsx` | 演示账户级呼入弹性并发开关、容量上限和费率，状态由坐席管理页提供。 |
 
 ### 6.8 文件、市场和基础设置
 

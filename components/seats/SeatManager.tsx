@@ -1,11 +1,12 @@
-
+// 智呼机器人坐席管理，提供坐席列表和账户级弹性并发设置。
 import React, { useState } from 'react';
 import {
   Headset, Plus, Search, Edit3, Trash2, Power, PowerOff, Users,
-  Activity, AlertTriangle
+  Activity, HelpCircle
 } from 'lucide-react';
 import { Seat, BotConfiguration, AudioRecording } from '../../types';
 import { Input, Select, Label, Switch } from '../ui/FormComponents';
+import InboundBurstPrototype from './InboundBurstPrototype';
 
 interface SeatManagerProps {
   bots: BotConfiguration[];
@@ -31,6 +32,7 @@ const MOCK_SEATS: Seat[] = [
 ];
 
 export default function SeatManager({ bots }: SeatManagerProps) {
+  const [burstEnabled, setBurstEnabled] = useState<boolean>(false);
   const [seats, setSeats] = useState<Seat[]>(MOCK_SEATS);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingSeat, setEditingSeat] = useState<Seat | null>(null);
@@ -119,17 +121,25 @@ export default function SeatManager({ bots }: SeatManagerProps) {
         </div>
       </div>
 
-      {/* Compact Status Strip */}
-      <div className="bg-white rounded-lg border border-slate-200 shadow-sm px-5 py-3 mb-6 flex items-center justify-between">
-         <div className="flex items-center space-x-8">
+      {/* 并发摘要与呼入弹性开关 */}
+      <div className="mb-6 flex shrink-0 flex-wrap items-center justify-between gap-x-8 gap-y-4 rounded-lg border border-slate-200 bg-white px-5 py-3 shadow-sm">
+         <div className="flex max-w-full items-center gap-4 sm:gap-8">
             <div className="flex items-center">
-               <span className="text-xs font-bold text-slate-500 mr-2 uppercase tracking-wide">总并发许可</span>
+               <span className="whitespace-nowrap text-xs font-bold text-slate-500">总并发许可</span>
+               <span className="group relative ml-1 mr-2 inline-flex">
+                  <button type="button" aria-label="并发资源说明" aria-describedby="seat-capacity-help" className="cursor-help rounded-full text-slate-400 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                     <HelpCircle size={14} aria-hidden="true" />
+                  </button>
+                  <span id="seat-capacity-help" role="tooltip" className="pointer-events-none invisible absolute left-0 top-full z-30 mt-2 w-56 rounded-md bg-slate-900 px-3 py-2 text-xs leading-5 text-white shadow-md group-hover:visible group-focus-within:visible">
+                     所有类型的呼叫（呼入/外呼）共享此并发资源池。
+                  </span>
+               </span>
                <span className="text-xl font-bold text-slate-800">{TOTAL_LICENSE_CAPACITY}</span>
             </div>
 
             <div className="h-8 w-px bg-slate-100"></div>
 
-            <div className="flex flex-col justify-center min-w-[300px]">
+            <div className="flex w-48 min-w-0 flex-col justify-center sm:w-[300px]">
                <div className="flex items-center justify-between text-xs mb-1.5">
                   <div className="flex space-x-4">
                      <span className="flex items-center text-slate-600 font-medium">
@@ -149,10 +159,7 @@ export default function SeatManager({ bots }: SeatManagerProps) {
             </div>
          </div>
 
-         <div className="flex items-center text-xs text-slate-500 bg-slate-50 px-3 py-1.5 rounded border border-slate-100">
-            <AlertTriangle size={12} className="mr-1.5 text-amber-500" />
-            <span className="font-medium">资源说明：</span>所有类型的呼叫（呼入/外呼）共享此并发资源池。
-         </div>
+         <InboundBurstPrototype enabled={burstEnabled} onChange={setBurstEnabled} />
       </div>
 
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm flex-1 flex flex-col overflow-hidden">
@@ -238,7 +245,7 @@ export default function SeatManager({ bots }: SeatManagerProps) {
          </div>
       </div>
 
-      {/* Modal */}
+      {/* 坐席编辑弹窗 */}
       {isModalOpen && (
          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
             <div className="bg-white rounded-xl shadow-2xl w-[500px] overflow-hidden">
