@@ -2,6 +2,7 @@
 import React from 'react';
 import { IntentNode, ExtractionConfig } from '../../../../types';
 import { Input, Label, Select } from '../../../ui/FormComponents';
+import { HUMAN_QUEUE_OPTIONS } from '../../../ivr/transferOptions';
 import { KeyValueList } from '../NodeFormHelpers';
 import SimpleErrorHandling from './SimpleErrorHandling';
 
@@ -222,7 +223,7 @@ const DataConfig: React.FC<Props> = ({ node, onChange, extractionConfigs = [], a
         ) : (
            <Select
              label="技能组队列"
-             options={[{label: '通用客服', value: 'queue_general'}, {label: 'VIP专席', value: 'queue_vip'}]}
+             options={HUMAN_QUEUE_OPTIONS}
              value={node.config?.target || 'queue_general'}
              onChange={(e) => onChange({ target: e.target.value })}
            />

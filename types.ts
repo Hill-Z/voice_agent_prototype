@@ -1406,6 +1406,18 @@ export interface GlobalExceptionPolicy {
   maxConsecutiveErrors: number;
 }
 
+// 机器人无法接入新来电时的并发超限处理配置。
+export interface ConcurrencyOverflowPolicy {
+  enabled: boolean;
+  // 保留旧版的两个独立转接动作，读取时转换为统一的转接配置。
+  action: 'hangup' | 'transfer' | 'transfer_human' | 'transfer_ivr';
+  transferType?: 'queue' | 'ivr';
+  hangupSpeech: string;
+  humanQueueId?: string;
+  ivrTargetId?: string;
+  ivrNodeId?: string;
+}
+
 export interface StepExceptionPolicy {
   mode: 'inherit' | 'override';
   fallbackAction?: ExceptionFallbackAction | 'goto_node';
@@ -1593,6 +1605,7 @@ export interface BotConfiguration extends MarketingConfig, ProfileCollectionConf
   contextCompactionEnabled?: boolean;
   safetyGuardrailConfig?: SafetyGuardrailConfig;
   globalExceptionPolicy?: GlobalExceptionPolicy;
+  concurrencyOverflowPolicy?: ConcurrencyOverflowPolicy;
   intelligentAnsweringHandling?: IntelligentAnsweringHandlingConfig;
   temperature: number;
   topP: number;

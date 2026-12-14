@@ -100,6 +100,7 @@ dist/docs/：与主系统一起部署的 /docs 子页面
 | `LayoutComponents.tsx` | 提供侧边栏和顶部标题栏，并通过“操作手册”入口跳转到 `/docs`。 |
 | `FormComponents.tsx` | 提供通用输入框、选择器、标签、开关等表单控件。 |
 | `PromptEditor.tsx` | 提供提示词编辑体验，支持变量或结构化内容编辑。 |
+| `VariableSpeechEditor.tsx` | 提供多行话术和斜杠变量选择，用于并发满时的道别话术。 |
 
 ### 6.2 机器人配置：`components/bot`
 
@@ -111,7 +112,8 @@ dist/docs/：与主系统一起部署的 /docs 子页面
 | `agentOrchestrationData.ts` | 多 Agent 默认配置、图快照、节点与边工厂、IVR 目标汇总及运行语义校验。 |
 | `BotBasicConfig.tsx` | 配置机器人名称、模型、语音、识别等基础信息。 |
 | `BotStrategyConfig.tsx` | 配置欢迎语、转人工、挂机、静默、安全护栏、全局异常兜底和语音优化策略。 |
-| `IntelligentAnsweringHandlingConfig.tsx` | 在对话策略底部配置 IVR、语音留言和 AI 助手接听后的当前通话及后续动作。 |
+| `ConcurrencyOverflowConfig.tsx` | 配置并发已满时的挂机话术或转接目标，随机器人配置保存和发布。 |
+| `IntelligentAnsweringHandlingConfig.tsx` | 在对话策略配置 IVR、语音留言和 AI 助手接听后的当前通话及后续动作。 |
 | `BotBusinessConfig.tsx` | 配置标签、满意度问卷绑定、通话小结与通话后信息提取；信息提取兼容旧接口方案，并支持选择工具及配置模型抽取/业务变量映射参数。 |
 | `BotVariableConfig.tsx` | 管理机器人变量、实体和状态变量。 |
 | `BotAgentConfig.tsx` | 管理 Agent 工具、MCP 服务和函数调用相关配置。 |
@@ -236,6 +238,7 @@ dist/docs/：与主系统一起部署的 /docs 子页面
 | `components/number/DisplaySettings.tsx` | 配置外显规则。 |
 | `components/ivr/IVRManager.tsx` | IVR 管理入口，使用机器人列表配置路由。 |
 | `components/ivr/RouteList.tsx` | 管理 IVR 路由规则。 |
+| `components/ivr/transferOptions.ts` | 提供共享的演示队列、IVR 及各 IVR 的可选节点。 |
 | `components/gateway/GatewayCenter.tsx` | 通信网关展示与配置入口。 |
 | `components/integration/IntegrationCenter.tsx` | 外部系统集成入口。 |
 | `components/seats/SeatManager.tsx` | 智呼坐席管理，关联机器人与坐席能力。 |

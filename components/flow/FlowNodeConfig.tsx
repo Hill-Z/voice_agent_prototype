@@ -5,6 +5,7 @@ import { AgentTool, BotVariable, BUILT_IN_FUNCTIONS, DelayProfile, ExitNodeType,
 import PromptEditor from '../ui/PromptEditor';
 import SpeechListEditor from '../ui/SpeechListEditor';
 import { Label } from '../ui/FormComponents';
+import { IVR_TARGET_OPTIONS } from '../ivr/transferOptions';
 import { getDelayProfileOptions } from '../../services/polyaiConfigHelpers';
 
 interface FlowNodeConfigProps {
@@ -35,11 +36,6 @@ function Section({ title, icon, children, defaultExpanded = true }: { title: str
 
 const ENTITY_TYPES: FlowEntityType[] = ['text', 'phone', 'number', 'datetime', 'address', 'email', 'alphanumeric'];
 const ASR_TYPES: FlowAsrBiasing[] = ['default', 'alphanumeric', 'name', 'datetime', 'number', 'address'];
-const IVR_OPTIONS = [
-  { value: 'ivr_general_queue', label: '通用人工队列' },
-  { value: 'ivr_expert', label: 'VIP 专属坐席' },
-  { value: 'ivr_complaint', label: '投诉建议专线' },
-];
 const HANDOFF_OPTIONS = [
   { id: 'handoff_human_service', label: '人工客服队列' },
   { id: 'handoff_vip_service', label: 'VIP 专席' },
@@ -193,7 +189,7 @@ export default function FlowNodeConfig({
                 className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/10 disabled:bg-slate-100"
               >
                 <option value="">请选择目标 IVR</option>
-                {IVR_OPTIONS.map((option) => (
+                {IVR_TARGET_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>{option.label}</option>
                 ))}
               </select>
@@ -299,7 +295,7 @@ export default function FlowNodeConfig({
                       className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 disabled:bg-slate-100"
                     >
                       <option value="">请选择目标 IVR</option>
-                      {IVR_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                      {IVR_TARGET_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                     </select>
                   </div>
                 ) : null}

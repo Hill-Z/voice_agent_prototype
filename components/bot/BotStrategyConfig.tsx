@@ -1,4 +1,5 @@
 
+// 机器人对话策略页面，汇总通话进入、对话与结束时的处理配置。
 import React from 'react';
 import { 
   Headset, Search, RotateCcw, Clock, PhoneOff, CheckCircle2, 
@@ -10,6 +11,8 @@ import { BotConfiguration, FirstResponseFillerConfig } from '../../types';
 import SpeechListEditor from '../ui/SpeechListEditor';
 import IntelligentAnsweringHandlingConfig from './IntelligentAnsweringHandlingConfig';
 import InterruptionPolicyControl from './InterruptionPolicyControl';
+import ConcurrencyOverflowConfig from './ConcurrencyOverflowConfig';
+import type { ConcurrencyOverflowError } from './ConcurrencyOverflowConfig';
 
 // --- Helper Components ---
 
@@ -61,9 +64,10 @@ interface BotStrategyConfigProps {
   updateField: <K extends keyof BotConfiguration>(key: K, value: BotConfiguration[K]) => void;
   onSave: () => void;
   onCancel: () => void;
+  overflowError?: ConcurrencyOverflowError;
 }
 
-const BotStrategyConfig: React.FC<BotStrategyConfigProps> = ({ config, updateField, onSave, onCancel }) => {
+const BotStrategyConfig: React.FC<BotStrategyConfigProps> = ({ config, updateField, onSave, onCancel, overflowError }) => {
   type SpeechField = 'channelCheckSpeech' | 'unclearSpeech' | 'forceInterruptReply';
 
   const normalizeSpeechList = (value?: string | string[]) => {
@@ -1068,6 +1072,13 @@ const BotStrategyConfig: React.FC<BotStrategyConfigProps> = ({ config, updateFie
       </StrategyCard>
       
       <IntelligentAnsweringHandlingConfig config={config} updateField={updateField} />
+
+      <ConcurrencyOverflowConfig
+        value={config.concurrencyOverflowPolicy}
+        variables={config.variables || []}
+        onChange={(value: NonNullable<BotConfiguration['concurrencyOverflowPolicy']>): void => updateField('concurrencyOverflowPolicy', value)}
+        error={overflowError}
+      />
 
       <div className="flex justify-start space-x-4 pt-4 border-t border-gray-100">
          <button onClick={onSave} className="px-6 py-2 bg-primary text-white rounded hover:bg-sky-600 text-sm font-medium shadow-sm transition-all">

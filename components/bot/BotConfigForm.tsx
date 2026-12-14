@@ -1,10 +1,13 @@
 
+// 机器人编辑表单，组织各配置页并统一保存、发布和校验。
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { ArrowRight, Workflow, Bot, Plus, Trash2, History, X } from 'lucide-react';
 import { AgentTool, BotConfiguration, ExtractionConfig, MarketingCampaign, FlowConfig, FlowDefinition, FlowNodeType, ExitNodeType, SatisfactionSurvey } from '../../types';
 import { generateBotPrompt } from '../../services/geminiService';
 import BotBasicConfig from './BotBasicConfig';
 import BotStrategyConfig from './BotStrategyConfig';
+import { getConcurrencyOverflowError, normalizeConcurrencyOverflowPolicy } from './ConcurrencyOverflowConfig';
+import type { ConcurrencyOverflowError } from './ConcurrencyOverflowConfig';
 import BotBusinessConfig from './BotBusinessConfig';
 import BotVariableConfig from './BotVariableConfig';
 import BotDebugConfig from './BotDebugConfig';
@@ -366,10 +369,13 @@ const DEMO_FLOW_CONFIG: FlowConfig = {
 };
 
 const BotConfigForm: React.FC<BotConfigFormProps> = ({ initialData, onSave, onCancel, extractionConfigs, availableTools, satisfactionSurveys, campaigns }) => {
-  const [config, setConfig] = useState<BotConfiguration>({ 
+  const [config, setConfig] = useState<BotConfiguration>(() => ({
     ...initialData,
-    orchestrationType: initialData.orchestrationType || 'WORKFLOW' 
-  });
+    orchestrationType: initialData.orchestrationType || 'WORKFLOW',
+    concurrencyOverflowPolicy: initialData.concurrencyOverflowPolicy
+      ? normalizeConcurrencyOverflowPolicy(initialData.concurrencyOverflowPolicy)
+      : undefined,
+  }));
   
   const [activeTab, setActiveTab] = useState<'BASIC' | 'FLOW' | 'TOOLS' | 'STRATEGY' | 'BUSINESS' | 'VARIABLES' | 'DEBUG' | 'TEST' | 'MARKETING' | 'KNOWLEDGE' | 'FLOW_CONFIG' | 'TOPIC' | 'TRIGGER' | 'ORCHESTRATION'>('BASIC');
   const [isGenerating, setIsGenerating] = useState(false);
@@ -384,6 +390,10 @@ const BotConfigForm: React.FC<BotConfigFormProps> = ({ initialData, onSave, onCa
   const [isVersionDrawerOpen, setIsVersionDrawerOpen] = useState(false);
   const [isPublishModalOpen, setIsPublishModalOpen] = useState(false);
   const [publishNote, setPublishNote] = useState('优化预约咨询话术，调整售后投诉转人工策略。');
+  const [showOverflowError, setShowOverflowError] = useState<boolean>(false);
+  const overflowError: ConcurrencyOverflowError | undefined = showOverflowError
+    ? getConcurrencyOverflowError(config.concurrencyOverflowPolicy, config.variables || [])
+    : undefined;
 
   useEffect(() => {
     if (isMoreOpen && moreButtonRef.current) {
@@ -443,8 +453,25 @@ const BotConfigForm: React.FC<BotConfigFormProps> = ({ initialData, onSave, onCa
     [config, nextVersion],
   );
 
+  // 并发满时处理配置有缺项时，返回对话策略提示补全。
+  const validateOverflowPolicy = (): boolean => {
+    const error: ConcurrencyOverflowError | undefined = getConcurrencyOverflowError(config.concurrencyOverflowPolicy, config.variables || []);
+    setShowOverflowError(Boolean(error));
+    if (!error) return true;
+    setIsVersionDrawerOpen(false);
+    setIsPublishModalOpen(false);
+    setActiveTab('STRATEGY');
+    return false;
+  };
+
+  // 校验已开启的并发满时处理配置，再打开版本发布弹窗。
+  const handleOpenPublishVersion = (): void => {
+    if (validateOverflowPolicy()) setIsPublishModalOpen(true);
+  };
+
   // 保存草稿只更新当前配置状态，不影响已发布版本。
-  const handleSaveDraft = (overrides: Partial<BotConfiguration> = {}) => {
+  const handleSaveDraft = (overrides: Partial<BotConfiguration> = {}): boolean => {
+    if (!validateOverflowPolicy()) return false;
     const draftConfig = {
       ...config,
       ...overrides,
@@ -455,12 +482,14 @@ const BotConfigForm: React.FC<BotConfigFormProps> = ({ initialData, onSave, onCa
     };
     setConfig(draftConfig);
     onSave(draftConfig);
+    return true;
   };
 
   // 发布生成不可变版本，并更新正式通话使用的已发布版本。
   // 同时把这一刻的费率快照冻结在配置上：之后改模型、供应商调价都不影响已经打完的电话，
   // 每通历史通话都能按它自己那份快照独立复算。
   const handlePublishVersion = () => {
+    if (!validateOverflowPolicy()) return;
     const version = nextVersion;
     const nextConfig = {
       ...config,
@@ -480,7 +509,7 @@ const BotConfigForm: React.FC<BotConfigFormProps> = ({ initialData, onSave, onCa
   };
 
   const handleSave = () => {
-    handleSaveDraft();
+    if (!handleSaveDraft()) return;
     
     // Create and show success toast
     const toast = document.createElement('div');
@@ -560,7 +589,7 @@ const BotConfigForm: React.FC<BotConfigFormProps> = ({ initialData, onSave, onCa
             <History size={15} /> 版本记录
           </button>
           {(config.currentVersionType === 'draft' || !config.currentVersionType) && (
-            <button onClick={() => setIsPublishModalOpen(true)} className="h-[var(--component-button-height-md)] px-4 bg-[var(--color-semantic-primary)] text-[var(--color-semantic-text-inverse)] rounded-[var(--component-button-radius)] text-sm font-semibold hover:bg-[var(--color-semantic-primary-hover)] transition-colors">
+            <button onClick={handleOpenPublishVersion} className="h-[var(--component-button-height-md)] px-4 bg-[var(--color-semantic-primary)] text-[var(--color-semantic-text-inverse)] rounded-[var(--component-button-radius)] text-sm font-semibold hover:bg-[var(--color-semantic-primary-hover)] transition-colors">
               发布
             </button>
           )}
@@ -865,6 +894,7 @@ const BotConfigForm: React.FC<BotConfigFormProps> = ({ initialData, onSave, onCa
             updateField={updateField} 
             onSave={handleSave}
             onCancel={onCancel}
+            overflowError={overflowError}
           />
         )}
 
@@ -956,7 +986,7 @@ const BotConfigForm: React.FC<BotConfigFormProps> = ({ initialData, onSave, onCa
                   </ul>
                   <div className="mt-4 flex gap-2">
                     <button onClick={() => setIsVersionDrawerOpen(false)} className="px-3 py-1.5 border border-slate-200 rounded text-sm">继续编辑</button>
-                    <button onClick={() => setIsPublishModalOpen(true)} className="px-3 py-1.5 bg-primary text-white rounded text-sm">发布</button>
+                    <button onClick={handleOpenPublishVersion} className="px-3 py-1.5 bg-primary text-white rounded text-sm">发布</button>
                   </div>
                 </section>
               )}
