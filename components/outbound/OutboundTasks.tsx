@@ -1,24 +1,29 @@
-
+// 外呼任务列表、任务详情和任务表单，共用工作台提供的模板。
 import React, { useState } from 'react';
-import { Search, Plus, Edit3, Trash2, X, Play, Pause, AlertCircle, FileSpreadsheet } from 'lucide-react';
+import { Plus, Trash2, X } from 'lucide-react';
 import { OutboundTask, OutboundTemplate, ContactList, TaskVariableMapping } from '../../types';
-import { Input, Label, Select, Switch } from '../ui/FormComponents';
+import { Input, Label, Select } from '../ui/FormComponents';
 import OutboundTaskDetail from './OutboundTaskDetail';
-import { BOT_INPUT_VARIABLES, createDefaultMappings, OUTBOUND_CONTACT_LISTS } from './outboundContactData';
+import { createDefaultMappings, OUTBOUND_CONTACT_LISTS } from './outboundContactData';
+import { downloadCsv, toCsv } from '../billing/billingCsv';
+import { formatOutboundTime, INITIAL_OUTBOUND_TEMPLATES, OUTBOUND_STATUS_LABELS } from './outboundWorkspaceData';
+import type { AddOutboundLog } from './outboundWorkspaceData';
 
-// Mock Data for demonstration
-const MOCK_TASKS: OutboundTask[] = [
+// 初始化任务采用创建时的模板配置，后续模板编辑不影响已建任务。
+export const INITIAL_OUTBOUND_TASKS: OutboundTask[] = [
   {
     id: '84011',
     name: '语音机器人英文Demo视频-外呼任务',
     status: 'running',
     templateId: '967',
+    templateSnapshot: INITIAL_OUTBOUND_TEMPLATES[0],
     totalContacts: 1,
     executedCount: 0,
     connectedCount: 0,
     unansweredCount: 0,
     seatAnsweredCount: 0,
     retryCount: 0,
+    answeredNumberCount: 0,
     startType: 'manual',
     priority: 1,
     stopOnEmpty: false,
@@ -34,12 +39,14 @@ const MOCK_TASKS: OutboundTask[] = [
     name: '泰康01-外呼任务',
     status: 'paused',
     templateId: '968',
+    templateSnapshot: INITIAL_OUTBOUND_TEMPLATES[1],
     totalContacts: 2,
     executedCount: 2,
     connectedCount: 2,
     unansweredCount: 0,
     seatAnsweredCount: 0,
     retryCount: 2,
+    answeredNumberCount: 2,
     startType: 'scheduled',
     priority: 1,
     stopOnEmpty: true,
@@ -52,22 +59,52 @@ const MOCK_TASKS: OutboundTask[] = [
   }
 ];
 
-const MOCK_TEMPLATES: OutboundTemplate[] = [
-  { id: '967', name: '【官网勿动】-金融贷款受理-崔艳', remark: '', ivrMode: false, outboundMode: 'ai_bot', botConfigId: 'bot-finance-01', botName: '金融贷款机器人', botVersion: 'V12', botInputVariables: BOT_INPUT_VARIABLES, taskConcurrency: 5, botConcurrency: 5, callerIdType: 'number', callerIdValue: '02160592249', executionTimeId: '1888', blacklistId: 'default', maxRingDuration: 60, retryStrategy: 'retry_priority' },
-  { id: '968', name: '【官网勿动】-金融拓客营销-孙琳', remark: '', ivrMode: false, outboundMode: 'ai_bot', botConfigId: 'bot-marketing-02', botName: '金融营销机器人', botVersion: 'V8', botInputVariables: BOT_INPUT_VARIABLES, taskConcurrency: 10, botConcurrency: 10, callerIdType: 'pool', callerIdValue: 'pool_shanghai', executionTimeId: '1888', blacklistId: 'default', maxRingDuration: 45, retryStrategy: 'first_priority' }
-];
-
 const MOCK_CONTACT_LISTS: ContactList[] = OUTBOUND_CONTACT_LISTS;
 
-export default function OutboundTasks() {
-  const [view, setView] = useState<'LIST' | 'DETAIL'>('LIST');
-  const [tasks, setTasks] = useState<OutboundTask[]>(MOCK_TASKS);
-  const [selectedTask, setSelectedTask] = useState<OutboundTask | null>(null);
+const TASK_COUNTS = [
+  ['totalContacts', '客户数'], ['executedCount', '已执行客户数'], ['connectedCount', '客户接听'],
+  ['unansweredCount', '未接听客户数'], ['seatAnsweredCount', '坐席接听'], ['retryCount', '尝试次数'],
+  ['answeredNumberCount', '接听号码数'],
+] as const;
+const STATUS_CLASSES: Record<OutboundTask['status'], string> = {
+  running: 'bg-blue-50 text-blue-700 ring-blue-200', paused: 'bg-amber-50 text-amber-700 ring-amber-200',
+  completed: 'bg-green-50 text-green-700 ring-green-200', draft: 'bg-slate-50 text-slate-600 ring-slate-200',
+  stopped: 'bg-slate-100 text-slate-600 ring-slate-200',
+};
+const FILTER_FIELD = 'h-9 rounded border border-slate-200 bg-white px-2.5 text-sm text-slate-700 focus:border-primary focus:outline-none';
+const SECONDARY_BUTTON = 'h-9 whitespace-nowrap rounded border border-slate-200 px-3.5 text-sm text-slate-700 hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-50';
+
+interface TaskFilters {
+  status: string;
+  from: string;
+  to: string;
+  keyword: string;
+}
+
+interface OutboundTasksProps {
+  tasks: OutboundTask[];
+  setTasks: React.Dispatch<React.SetStateAction<OutboundTask[]>>;
+  templates: OutboundTemplate[];
+  addLog: AddOutboundLog;
+}
+
+// 在原有任务详情和表单之间切换，列表和导出使用同一份筛选结果。
+export default function OutboundTasks({ tasks, setTasks, templates, addLog }: OutboundTasksProps): React.JSX.Element {
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const selectedTask = tasks.find((task) => task.id === selectedTaskId);
+  const [filterDraft, setFilterDraft] = useState<TaskFilters>({ status: '', from: '', to: '', keyword: '' });
+  const [filters, setFilters] = useState<TaskFilters>(filterDraft);
+  const filteredTasks = tasks.filter((task) => {
+    const day = task.createTime?.slice(0, 10) ?? '';
+    return (!filters.status || task.status === filters.status)
+      && (!filters.from || day >= filters.from) && (!filters.to || (day !== '' && day <= filters.to))
+      && task.name.toLocaleLowerCase().includes(filters.keyword);
+  });
   
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [editingTask, setEditingTask] = useState<OutboundTask | null>(null);
   
-  // Form State
+  // 保留任务表单的原有默认值。
   const [formData, setFormData] = useState<Partial<OutboundTask>>({
     name: '',
     templateId: '',
@@ -77,7 +114,8 @@ export default function OutboundTasks() {
       contactListIds: []
   });
 
-  const handleOpenModal = (task?: OutboundTask) => {
+  // 编辑时带入原任务；新建时清空上一次的表单。
+  const handleOpenModal = (task?: OutboundTask): void => {
     if (task) {
       setEditingTask(task);
       setFormData({ ...task });
@@ -95,59 +133,63 @@ export default function OutboundTasks() {
     setIsModalOpen(true);
   };
 
-  const handleSave = () => {
-    if (!formData.name) return alert("请输入任务名称");
-    if (!formData.templateId) return alert("请选择外呼模版");
+  const savedTemplate = editingTask?.templateId === formData.templateId ? editingTask?.templateSnapshot : undefined;
+  const selectedTemplate = savedTemplate ?? templates.find((item) => item.id === formData.templateId);
+
+  // 修改任务配置时保留统计值、创建人、创建时间和原模板快照。
+  const handleSave = (): void => {
+    const name = formData.name?.trim();
+    if (!name) return alert('请输入任务名称');
+    if (!selectedTemplate) return alert('请选择外呼模板');
     if (!formData.contactListIds?.length) return alert('请添加联系单');
-    const template = MOCK_TEMPLATES.find((item) => item.id === formData.templateId);
-    const missingRequired = (template?.botInputVariables || []).some((variable) => variable.required && formData.contactListIds?.some((listId) => !formData.variableMappings?.find((mapping) => mapping.contactListId === listId && mapping.variableName === variable.name && mapping.sourceFieldKey)));
+    const missingRequired = (selectedTemplate.botInputVariables || []).some((variable) => variable.required && formData.contactListIds?.some((listId) => !formData.variableMappings?.find((mapping) => mapping.contactListId === listId && mapping.variableName === variable.name && mapping.sourceFieldKey)));
     if (missingRequired) return alert('请完成机器人必填输入变量的映射');
 
     const newTask: OutboundTask = {
-      ...formData as OutboundTask,
-      id: editingTask ? editingTask.id : Date.now().toString(),
-      status: editingTask ? editingTask.status : 'draft',
-      totalContacts: 0, 
-      executedCount: 0,
-      connectedCount: 0,
-      unansweredCount: 0,
-      seatAnsweredCount: 0,
-      retryCount: 0,
-      creator: 'Admin',
-      createTime: new Date().toLocaleString(),
-      currentConcurrency: 0
+      id: Date.now().toString(), status: 'draft', executedCount: 0, connectedCount: 0,
+      unansweredCount: 0, seatAnsweredCount: 0, retryCount: 0, answeredNumberCount: 0,
+      creator: 'Admin', createTime: formatOutboundTime(new Date()), currentConcurrency: 0,
+      ...editingTask,
+      name, templateId: selectedTemplate.id, templateSnapshot: selectedTemplate,
+      startType: formData.startType ?? 'manual', priority: formData.priority ?? 1,
+      stopOnEmpty: formData.stopOnEmpty ?? false, endTime: formData.endTime, remark: formData.remark,
+      contactListIds: formData.contactListIds, variableMappings: formData.variableMappings,
+      totalContacts: formData.contactListIds.reduce((count, id) => count + (MOCK_CONTACT_LISTS.find((list) => list.id === id)?.records?.length ?? 0), 0),
     };
 
     if (editingTask) {
       setTasks(prev => prev.map(t => t.id === editingTask.id ? newTask : t));
-      if (selectedTask?.id === editingTask.id) setSelectedTask(newTask); // Update detail view if editing current
     } else {
       setTasks(prev => [newTask, ...prev]);
+    }
+    addLog('外呼任务', name, editingTask ? '编辑' : '新建');
+    if (!editingTask) {
+      const cleared: TaskFilters = { status: '', from: '', to: '', keyword: '' };
+      setFilterDraft(cleared);
+      setFilters(cleared);
     }
     setIsModalOpen(false);
   };
 
-  const handleDelete = (id: string) => {
+  // 运行中的任务须先暂停或停止，避免误删正在执行的任务。
+  const handleDelete = (task: OutboundTask): void => {
+    if (task.status === 'running') return;
     if (confirm('确认删除该任务吗？')) {
-      setTasks(prev => prev.filter(t => t.id !== id));
-      if (selectedTask?.id === id) {
-         setSelectedTask(null);
-         setView('LIST');
-      }
+      setTasks(prev => prev.filter(t => t.id !== task.id));
+      addLog('外呼任务', task.name, '删除');
     }
   };
 
-  const updateTaskStatus = (id: string, status: OutboundTask['status']) => {
-     setTasks(prev => prev.map(t => t.id === id ? { ...t, status } : t));
-     if (selectedTask?.id === id) {
-        setSelectedTask(prev => prev ? { ...prev, status } : null);
-     }
+  // 任务状态变更后同时记录操作。
+  const updateTaskStatus = (task: OutboundTask, status: OutboundTask['status']): void => {
+    setTasks(prev => prev.map(t => t.id === task.id ? { ...t, status } : t));
+    addLog('外呼任务', task.name, { running: '启动', paused: '暂停', stopped: '停止', completed: '完成', draft: '恢复草稿' }[status]);
   };
 
-  const addContactList = () => {
-    // Simple mock to add the first list if not present
-    if (formData.contactListIds && formData.contactListIds.length < MOCK_CONTACT_LISTS.length) {
-       const nextId = MOCK_CONTACT_LISTS[formData.contactListIds.length].id;
+  // 每次添加尚未选中的联系单，移除后也能正常加回。
+  const addContactList = (): void => {
+    const nextId = MOCK_CONTACT_LISTS.find((list) => !formData.contactListIds?.includes(list.id))?.id;
+    if (nextId) {
        setFormData({
          ...formData,
          contactListIds: [...(formData.contactListIds || []), nextId],
@@ -156,11 +198,13 @@ export default function OutboundTasks() {
     }
   };
 
-  const removeContactList = (id: string) => {
+  // 移除联系单时同步移除其变量映射。
+  const removeContactList = (id: string): void => {
     setFormData({ ...formData, contactListIds: formData.contactListIds?.filter(lid => lid !== id), variableMappings: formData.variableMappings?.filter((mapping) => mapping.contactListId !== id) });
   };
 
-  const updateMapping = (contactListId: string, variableName: string, sourceFieldKey: string) => {
+  // 存储一条联系单字段与机器人变量的映射。
+  const updateMapping = (contactListId: string, variableName: string, sourceFieldKey: string): void => {
     const current = formData.variableMappings || [];
     const next: TaskVariableMapping[] = current.some((item) => item.contactListId === contactListId && item.variableName === variableName)
       ? current.map((item) => item.contactListId === contactListId && item.variableName === variableName ? { ...item, sourceFieldKey } : item)
@@ -168,119 +212,91 @@ export default function OutboundTasks() {
     setFormData({ ...formData, variableMappings: next });
   };
 
-  const getContactListById = (id: string) => MOCK_CONTACT_LISTS.find(l => l.id === id);
+  // 读取原型中的联系单字段定义及联系人示例。
+  const getContactListById = (id: string): ContactList | undefined => MOCK_CONTACT_LISTS.find((list) => list.id === id);
 
-  const handleViewTask = (task: OutboundTask) => {
-     setSelectedTask(task);
-     setView('DETAIL');
+  // 导出当前搜索结果，统计列与列表使用同一口径。
+  const handleExport = (): void => {
+    const rows = filteredTasks.map((task) => [
+      task.id, task.name, OUTBOUND_STATUS_LABELS[task.status], ...TASK_COUNTS.map(([key]) => String(task[key] ?? '')),
+    ]);
+    downloadCsv('外呼任务.csv', toCsv(['ID', '名称', '状态', ...TASK_COUNTS.map(([, label]) => label)], rows));
   };
 
-  const selectedTemplate = MOCK_TEMPLATES.find((item) => item.id === formData.templateId);
-
-  if (view === 'DETAIL' && selectedTask) {
-     const template = MOCK_TEMPLATES.find(t => t.id === selectedTask.templateId);
-     return (
-        <OutboundTaskDetail 
-           task={selectedTask}
-           template={template}
-           contactLists={MOCK_CONTACT_LISTS}
-           onBack={() => { setView('LIST'); setSelectedTask(null); }}
-           onUpdateStatus={(status) => updateTaskStatus(selectedTask.id, status)}
-           onEdit={() => handleOpenModal(selectedTask)}
-        />
-     );
-  }
-
   return (
-    <div className="p-6 h-full flex flex-col">
-      {/* Alert Bar */}
-      <div className="bg-amber-50 border border-amber-200 text-amber-700 px-4 py-3 rounded-lg mb-6 flex items-start justify-between text-sm">
-         <div className="flex items-center">
-            <AlertCircle size={16} className="mr-2 mt-0.5" />
-            当前租户支持的外呼时间为：8:00~22:00。超出此时间，系统自动停止拨号。（如需24小时外呼，请联系运营开通）
-         </div>
-         <button className="text-amber-500 hover:text-amber-800"><X size={16}/></button>
-      </div>
-
-      {/* Filters */}
-      <div className="flex flex-wrap items-center gap-4 mb-6">
-         <div className="flex items-center space-x-2">
-            <span className="text-sm text-slate-600">任务状态:</span>
-            <select className="border border-slate-200 rounded px-2 py-1.5 text-sm outline-none bg-white">
-               <option>全部状态</option>
-               <option>运行中</option>
-               <option>已暂停</option>
-               <option>已完成</option>
-            </select>
-         </div>
-         <div className="flex items-center space-x-2">
-            <span className="text-sm text-slate-600">选择时间:</span>
-            <div className="flex items-center border border-slate-200 rounded bg-white px-2 py-1.5">
-               <input type="date" className="text-sm outline-none text-slate-600" />
-               <span className="mx-2 text-slate-400">-</span>
-               <input type="date" className="text-sm outline-none text-slate-600" />
+    <div>
+      {selectedTask ? (
+        <OutboundTaskDetail
+          key={selectedTask.id}
+          task={selectedTask}
+          template={selectedTask.templateSnapshot ?? templates.find((template) => template.id === selectedTask.templateId)}
+          contactLists={MOCK_CONTACT_LISTS}
+          onBack={() => setSelectedTaskId(null)}
+          onUpdateStatus={(status) => updateTaskStatus(selectedTask, status)}
+          onEdit={() => handleOpenModal(selectedTask)}
+        />
+      ) : (
+        <div className="p-4 sm:p-5">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <form className="flex flex-wrap items-center gap-x-4 gap-y-2" onSubmit={(event) => {
+              event.preventDefault();
+              setFilters({ ...filterDraft, keyword: filterDraft.keyword.trim().toLocaleLowerCase() });
+            }}>
+              <label className="flex items-center gap-2 text-sm text-slate-700">
+                任务状态
+                <select value={filterDraft.status} className={FILTER_FIELD} onChange={(event) => setFilterDraft({ ...filterDraft, status: event.target.value })}>
+                  <option value="">全部状态</option>
+                  {Object.entries(OUTBOUND_STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </label>
+              <div role="group" aria-label="任务创建时间" className="flex flex-wrap items-center gap-2 text-sm text-slate-700">
+                <span>创建时间</span>
+                <input type="date" aria-label="开始日期" value={filterDraft.from} max={filterDraft.to || undefined} className={FILTER_FIELD} onChange={(event) => setFilterDraft({ ...filterDraft, from: event.target.value })} />
+                <span className="text-slate-400">至</span>
+                <input type="date" aria-label="结束日期" value={filterDraft.to} min={filterDraft.from || undefined} className={FILTER_FIELD} onChange={(event) => setFilterDraft({ ...filterDraft, to: event.target.value })} />
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="flex items-center gap-2 whitespace-nowrap text-sm text-slate-700">
+                  外呼任务名称
+                  <input type="search" placeholder="请输入名称" value={filterDraft.keyword} className={FILTER_FIELD + ' w-36'} onChange={(event) => setFilterDraft({ ...filterDraft, keyword: event.target.value })} />
+                </label>
+                <button type="submit" className={SECONDARY_BUTTON}>搜索</button>
+              </div>
+            </form>
+            <div className="ml-auto flex items-center gap-2">
+              <button type="button" onClick={handleExport} disabled={!filteredTasks.length} className={SECONDARY_BUTTON}>导出</button>
+              <button type="button" onClick={() => handleOpenModal()} className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded bg-primary px-3.5 text-sm font-medium text-white hover:brightness-95">
+                <Plus size={15} />新建外呼任务
+              </button>
             </div>
-         </div>
-         <div className="flex items-center space-x-2">
-            <span className="text-sm text-slate-600">外呼任务名称:</span>
-            <input className="border border-slate-200 rounded px-2 py-1.5 text-sm outline-none w-40" placeholder="请输入名称" />
-            <button className="px-3 py-1.5 bg-white border border-slate-200 rounded text-sm hover:text-primary">确定</button>
-         </div>
-         <div className="flex-1 text-right">
-            <button 
-               onClick={() => handleOpenModal()}
-               className="px-4 py-2 bg-primary text-white rounded text-sm font-bold hover:bg-sky-600 shadow-sm"
-            >
-               + 新建外呼任务
-            </button>
-         </div>
-      </div>
+          </div>
+          <div className="overflow-x-auto rounded border border-slate-200">
+            <table className="w-full min-w-[980px] whitespace-nowrap text-left text-sm text-slate-700">
+              <thead className="bg-slate-50 text-xs text-slate-600"><tr>
+                {['ID', '名称', '状态', ...TASK_COUNTS.map(([, label]) => label)].map((label) => <th key={label} scope="col" className="px-3 py-3 font-medium">{label}</th>)}
+                <th scope="col" className="sticky right-0 bg-slate-50 px-3 py-3 text-center font-medium">操作</th>
+              </tr></thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredTasks.map((task) => (
+                  <tr key={task.id} className="group hover:bg-blue-50/50">
+                    <td className="px-3 py-3 tabular-nums text-slate-500">{task.id}</td>
+                    <td className="max-w-[220px] truncate px-3 py-3 font-medium text-slate-800" title={task.name}>{task.name}</td>
+                    <td className="px-3 py-3"><span className={'rounded px-1.5 py-0.5 text-xs ring-1 ring-inset ' + STATUS_CLASSES[task.status]}>{OUTBOUND_STATUS_LABELS[task.status]}</span></td>
+                    {TASK_COUNTS.map(([key]) => <td className="px-3 py-3 tabular-nums" key={key}>{task[key] ?? '—'}</td>)}
+                    <td className="sticky right-0 bg-white px-3 py-3 group-hover:bg-blue-50"><div className="flex justify-center gap-3 text-xs">
+                      <button type="button" onClick={() => setSelectedTaskId(task.id)} className="text-primary hover:underline">查看</button>
+                      <button type="button" onClick={() => handleOpenModal(task)} disabled={task.status === 'running'} className="text-primary hover:underline disabled:cursor-not-allowed disabled:text-slate-400 disabled:no-underline">编辑</button>
+                      <button type="button" onClick={() => handleDelete(task)} disabled={task.status === 'running'} className="text-primary hover:underline disabled:cursor-not-allowed disabled:text-slate-400 disabled:no-underline">删除</button>
+                    </div></td>
+                  </tr>
+                ))}
+                {!filteredTasks.length && <tr><td colSpan={TASK_COUNTS.length + 4} className="p-8 text-center text-slate-500">{tasks.length ? '未找到匹配的外呼任务' : '暂无外呼任务'}</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
-      {/* Table */}
-      <div className="bg-white border border-slate-200 rounded-lg overflow-hidden flex-1 shadow-sm">
-        <table className="w-full text-left">
-          <thead className="bg-slate-50 border-b border-slate-100">
-            <tr>
-              <th className="px-4 py-4 text-xs font-bold text-slate-500 uppercase">ID</th>
-              <th className="px-4 py-4 text-xs font-bold text-slate-500 uppercase">名称</th>
-              <th className="px-4 py-4 text-xs font-bold text-slate-500 uppercase">状态</th>
-              <th className="px-4 py-4 text-xs font-bold text-slate-500 uppercase">客户数</th>
-              <th className="px-4 py-4 text-xs font-bold text-slate-500 uppercase">已执行</th>
-              <th className="px-4 py-4 text-xs font-bold text-slate-500 uppercase">客户接听</th>
-              <th className="px-4 py-4 text-xs font-bold text-slate-500 uppercase">未接听</th>
-              <th className="px-4 py-4 text-xs font-bold text-slate-500 uppercase">尝试次数</th>
-              <th className="px-4 py-4 text-xs font-bold text-slate-500 uppercase text-right">操作</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {tasks.map(task => (
-              <tr key={task.id} className="hover:bg-slate-50 transition-colors">
-                <td className="px-4 py-4 text-sm text-slate-500">{task.id}</td>
-                <td className="px-4 py-4 text-sm font-bold text-slate-800 max-w-[200px] truncate" title={task.name}>{task.name}</td>
-                <td className="px-4 py-4">
-                   <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-bold ${task.status === 'running' ? 'bg-blue-50 text-blue-600 border border-blue-100' : (task.status === 'stopped' ? 'bg-gray-100 text-gray-500 border border-gray-200' : 'bg-amber-50 text-amber-600 border border-amber-100')}`}>
-                      {task.status === 'running' ? '运行中' : (task.status === 'stopped' ? '已停止' : '已暂停')}
-                   </span>
-                </td>
-                <td className="px-4 py-4 text-sm text-slate-600">{task.totalContacts}</td>
-                <td className="px-4 py-4 text-sm text-slate-600">{task.executedCount}</td>
-                <td className="px-4 py-4 text-sm text-slate-600">{task.connectedCount}</td>
-                <td className="px-4 py-4 text-sm text-slate-600">{task.unansweredCount}</td>
-                <td className="px-4 py-4 text-sm text-slate-600">{task.retryCount}</td>
-                <td className="px-4 py-4 text-right">
-                   <div className="flex justify-end space-x-2 text-xs font-medium">
-                      <button onClick={() => handleViewTask(task)} className="text-blue-600 hover:underline">查看</button>
-                      <button onClick={() => handleOpenModal(task)} className="text-blue-600 hover:underline">编辑</button>
-                      <button onClick={() => handleDelete(task.id)} className="text-slate-400 hover:text-red-500">删除</button>
-                   </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Modal */}
       {isModalOpen && (
          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
             <div className="bg-white rounded-xl shadow-2xl w-[800px] max-h-[90vh] overflow-hidden flex flex-col">
@@ -299,11 +315,12 @@ export default function OutboundTasks() {
                      <h4 className="text-sm font-bold text-slate-800 mb-4 pb-2 border-b border-slate-100">任务设置</h4>
                      <div className="space-y-5">
                         <Select 
-                           label="外呼模版"
+                           label="外呼模板"
+                           aria-label="外呼模板"
                            required
                            options={[
-                              {label: '请选择外呼模版', value: ''},
-                              ...MOCK_TEMPLATES.map(t => ({ label: t.name, value: t.id }))
+                              {label: '请选择外呼模板', value: ''},
+                              ...templates.map(t => ({ label: t.id === savedTemplate?.id ? savedTemplate.name : t.name, value: t.id }))
                            ]}
                            value={formData.templateId}
                            onChange={(e) => setFormData({...formData, templateId: e.target.value})}
@@ -316,6 +333,7 @@ export default function OutboundTasks() {
                         )}
                         <Input 
                            label="任务名称"
+                           aria-label="任务名称"
                            required
                            value={formData.name}
                            onChange={(e) => setFormData({...formData, name: e.target.value})}
@@ -400,7 +418,7 @@ export default function OutboundTasks() {
                      </button>
                   </section>
 
-                  {selectedTemplate && Boolean(formData.contactListIds?.length) && (
+                  {Boolean(selectedTemplate?.botInputVariables?.length) && Boolean(formData.contactListIds?.length) && (
                     <section>
                       <div className="mb-3 flex items-end justify-between border-b border-slate-100 pb-2">
                         <div><h4 className="text-sm font-bold text-slate-800">机器人输入变量</h4><p className="mt-1 text-xs text-slate-500">将每个联系单字段映射为话术中的标准变量，带 * 的变量必须完成绑定。</p></div>
@@ -414,7 +432,7 @@ export default function OutboundTasks() {
                             <div key={listId} className="overflow-hidden rounded-lg border border-slate-200">
                               <div className="border-b border-slate-100 bg-slate-50 px-4 py-2 text-xs font-bold text-slate-700">{list.name}</div>
                               <table className="w-full text-left"><thead><tr className="border-b border-slate-100"><th className="px-4 py-2 text-xs text-slate-500">机器人输入</th><th className="px-4 py-2 text-xs text-slate-500">联系单字段</th><th className="px-4 py-2 text-xs text-slate-500">示例值</th><th className="px-4 py-2 text-xs text-slate-500">状态</th></tr></thead>
-                                <tbody className="divide-y divide-slate-100">{(selectedTemplate.botInputVariables || []).map((variable) => {
+                                <tbody className="divide-y divide-slate-100">{(selectedTemplate?.botInputVariables || []).map((variable) => {
                                   const mapping = formData.variableMappings?.find((item) => item.contactListId === listId && item.variableName === variable.name);
                                   const sourceField = list.fieldDefinitions?.find((field) => field.key === mapping?.sourceFieldKey);
                                   const sample = list.records?.[0];

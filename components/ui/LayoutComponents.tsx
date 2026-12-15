@@ -7,7 +7,6 @@ import {
   Settings, 
   BarChart3, 
   Phone, 
-  FileText,
   ChevronDown,
   ChevronRight,
   Bell,
@@ -95,7 +94,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeSubItem, onNavigate }) =
       subItems: [
         { label: '外呼任务', id: '外呼任务列表', icon: ClipboardList },
         { label: '回呼计划', id: '回呼计划', icon: CalendarClock },
-        { label: '外呼模版', id: '外呼模版', icon: FileText },
         { label: '外呼联系单', id: '外呼联系单', icon: Contact }
       ]
     },
@@ -141,6 +139,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeSubItem, onNavigate }) =
       id: '系统设置',
       subItems: [
         { label: '号码管理', id: '号码管理' },
+        { label: '限制呼叫名单', id: '限制呼叫名单' },
         { label: 'IVR管理', id: 'IVR管理' },
         { label: '地理组合', id: '地理组合' },
         { label: '工作时间', id: '工作时间' },

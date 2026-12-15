@@ -1,4 +1,4 @@
-
+// 展示外呼任务的配置、联系单、变量和呼叫执行记录。
 import React, { useState } from 'react';
 import { 
   ArrowLeft, Play, Pause, Square, AlertTriangle, Edit3, RefreshCw, 
@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { OutboundTask, OutboundTemplate, ContactList, CallRecord } from '../../types';
 import ContactRecordTable from './ContactRecordTable';
+import { OUTBOUND_MODE_LABELS, OUTBOUND_STATUS_LABELS } from './outboundWorkspaceData';
 
 interface OutboundTaskDetailProps {
   task: OutboundTask;
@@ -28,13 +29,14 @@ export default function OutboundTaskDetail({ task, template, contactLists, onBac
   const [selectedContactList, setSelectedContactList] = useState<ContactList | null>(null);
   const [records, setRecords] = useState<CallRecord[]>(MOCK_CALL_RECORDS);
 
-  const getStatusBadge = (status: string) => {
+  // 显示与任务列表一致的状态名称。
+  const getStatusBadge = (status: OutboundTask['status']): React.JSX.Element => {
     switch (status) {
       case 'running': return <span className="px-2 py-0.5 bg-blue-50 text-blue-600 border border-blue-100 rounded text-xs">运行中</span>;
       case 'paused': return <span className="px-2 py-0.5 bg-amber-50 text-amber-600 border border-amber-100 rounded text-xs">已暂停</span>;
       case 'stopped': return <span className="px-2 py-0.5 bg-gray-100 text-gray-500 border border-gray-200 rounded text-xs">已停止</span>;
       case 'completed': return <span className="px-2 py-0.5 bg-green-50 text-green-600 border border-green-100 rounded text-xs">已完成</span>;
-      default: return <span className="px-2 py-0.5 bg-slate-100 text-slate-500 border border-slate-200 rounded text-xs">{status}</span>;
+      default: return <span className="px-2 py-0.5 bg-slate-100 text-slate-500 border border-slate-200 rounded text-xs">{OUTBOUND_STATUS_LABELS[status]}</span>;
     }
   };
 
@@ -97,7 +99,7 @@ export default function OutboundTaskDetail({ task, template, contactLists, onBac
                  <button className="px-3 py-1.5 bg-blue-500 text-white rounded text-xs font-bold hover:bg-blue-600 transition-colors shadow-sm">
                     告警设置
                  </button>
-                 <button onClick={onEdit} className="px-3 py-1.5 border border-gray-200 text-slate-600 rounded text-xs font-bold hover:bg-slate-50 transition-colors">
+                 <button onClick={onEdit} disabled={task.status === 'running'} className="px-3 py-1.5 border border-gray-200 text-slate-600 rounded text-xs font-bold hover:bg-slate-50 transition-colors disabled:cursor-not-allowed disabled:opacity-50">
                     编辑
                  </button>
               </div>
@@ -105,7 +107,7 @@ export default function OutboundTaskDetail({ task, template, contactLists, onBac
 
            <div className="grid grid-cols-3 gap-y-4 text-xs text-slate-600">
               <div className="flex">
-                 <span className="text-slate-400 w-24">外呼模版：</span>
+                 <span className="text-slate-400 w-24">外呼模板：</span>
                  <span className="font-medium">{template?.name || '-'}</span>
               </div>
               <div className="flex">
@@ -123,7 +125,7 @@ export default function OutboundTaskDetail({ task, template, contactLists, onBac
               </div>
               <div className="flex">
                  <span className="text-slate-400 w-24">外呼模式：</span>
-                 <span className="font-medium">{template?.outboundMode === 'ai_bot' ? '智呼机器人' : '预测式外呼'}</span>
+                 <span className="font-medium">{template ? OUTBOUND_MODE_LABELS[template.outboundMode] : '—'}</span>
               </div>
               <div className="flex">
                  <span className="text-slate-400 w-24">主叫号码：</span>

@@ -109,7 +109,10 @@ export const Switch: React.FC<{
   tooltip?: string;
   ariaLabel?: string;
   compact?: boolean;
-}> = ({ label, checked, onChange, tooltip, ariaLabel, compact = false }) => (
+  // 不可用时保留开关外观与选中状态，只屏蔽操作，避免配置项忽隐忽现。
+  disabled?: boolean;
+  disabledHint?: string;
+}> = ({ label, checked, onChange, tooltip, ariaLabel, compact = false, disabled = false, disabledHint }) => (
   <div className={`${compact ? '' : 'mb-5'} flex items-center justify-between`}>
     {label && <Label label={label} tooltip={tooltip} />}
     <button
@@ -117,8 +120,11 @@ export const Switch: React.FC<{
       role="switch"
       aria-checked={checked}
       aria-label={ariaLabel || label || undefined}
-      className={`relative inline-flex h-[var(--component-switch-height-md)] w-[var(--component-switch-width-md)] items-center rounded-full transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-semantic-primary)] focus-visible:ring-offset-2 ${checked ? 'bg-[var(--color-semantic-primary)]' : 'bg-[var(--color-semantic-border-strong)]'}`}
-      onClick={() => onChange(!checked)}
+      aria-disabled={disabled || undefined}
+      title={disabled ? disabledHint : undefined}
+      disabled={disabled}
+      className={`relative inline-flex h-[var(--component-switch-height-md)] w-[var(--component-switch-width-md)] items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-semantic-primary)] focus-visible:ring-offset-2 ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'} ${checked ? 'bg-[var(--color-semantic-primary)]' : 'bg-[var(--color-semantic-border-strong)]'}`}
+      onClick={() => { if (!disabled) onChange(!checked); }}
     >
       <span className={`inline-block h-[var(--component-switch-knob-md)] w-[var(--component-switch-knob-md)] transform rounded-full bg-white transition-transform shadow-[var(--shadow-xs)] ${checked ? 'translate-x-5' : 'translate-x-0.5'}`} />
     </button>

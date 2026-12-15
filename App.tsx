@@ -21,8 +21,10 @@ import BusinessHoursManager from './components/settings/BusinessHoursManager';
 import ModelTraining from './components/settings/ModelTraining';
 import IVRManager from './components/ivr/IVRManager';
 import FileManager from './components/files/FileManager';
-import OutboundTemplates from './components/outbound/OutboundTemplates';
-import OutboundTasks from './components/outbound/OutboundTasks';
+import OutboundWorkspace from './components/outbound/OutboundWorkspace';
+import CallRestrictions from './components/settings/CallRestrictions';
+import { INITIAL_CALL_RESTRICTION_LISTS } from './components/settings/callRestrictionsData';
+import type { CallRestrictionList } from './components/settings/callRestrictionsData';
 import ContactLists from './components/outbound/ContactLists';
 import CallbackPlans from './components/outbound/CallbackPlans';
 import CampaignManager, { MOCK_CAMPAIGNS as INITIAL_CAMPAIGNS } from './components/marketing/CampaignManager';
@@ -449,6 +451,7 @@ const INITIAL_EXTRACTION_CONFIGS: ExtractionConfig[] = [
     responseMapping: [
       { key: 'current_order_id', path: '$.data.order_id' },
       { key: 'car_info', path: '$.data.car_model' },
+  const [restrictionLists, setRestrictionLists] = useState<CallRestrictionList[]>(INITIAL_CALL_RESTRICTION_LISTS);
       { key: 'driver_name', path: '$.data.driver_name' }
     ]
   },
@@ -523,6 +526,9 @@ export default function App() {
        transitionPhrases: bot.transitionPhrases ?? DEFAULT_TRANSITION_PHRASES,
        variables: bot.variables && bot.variables.length > 0 ? bot.variables : DEFAULT_SYSTEM_VARIABLES,
        welcomeMessageInterruptible: bot.welcomeMessageInterruptible ?? true,
+      case '限制呼叫名单':
+        return <CallRestrictions lists={restrictionLists} setLists={setRestrictionLists}
+          onOpenCallRecord={(callId) => { setSelectedCallRecordId(callId); setActiveMenu('通话记录'); }} />;
        transferIntentThreshold: bot.transferIntentThreshold ?? 1,
        hangupIntentThreshold: bot.hangupIntentThreshold ?? 1,
     };
@@ -570,10 +576,8 @@ export default function App() {
       case '智呼坐席管理':
         return <SeatManager bots={bots} />;
       // --- Outbound Routes ---
-      case '外呼模版':
-        return <OutboundTemplates bots={bots} />;
       case '外呼任务列表':
-        return <OutboundTasks />;
+        return null;
       case '回呼计划':
         return <CallbackPlans onOpenCallRecord={(callId) => { setSelectedCallRecordId(callId); setActiveMenu('通话记录'); }} />;
       case '外呼联系单':
@@ -632,6 +636,10 @@ export default function App() {
       case '通信网关':
         return <GatewayCenter />;
       case '监控报表':
+          {/* 往返系统设置和外呼模板时保留当前模板与任务。 */}
+          <div hidden={activeMenu !== '外呼任务列表'} className="min-h-full">
+            <OutboundWorkspace bots={bots} restrictionLists={restrictionLists} />
+          </div>
         return <MonitoringReport />;
       case '实时监控':
         return <RealtimeMonitoringPage />;
@@ -664,7 +672,7 @@ export default function App() {
     <div className="flex h-screen bg-gray-50 overflow-hidden font-sans text-slate-800">
       <Sidebar activeSubItem={activeMenu} onNavigate={handleNavigate} />
       <div className="flex-1 flex flex-col min-w-0">
-        <Header title={activeMenu === '机器人配置' ? (view === 'LIST' ? "机器人列表" : editingBot?.name || "配置详情") : activeMenu} />
+        <Header title={activeMenu === '机器人配置' ? (view === 'LIST' ? "机器人列表" : editingBot?.name || "配置详情") : activeMenu === '外呼任务列表' ? '外呼任务' : activeMenu} />
         <main className="flex-1 overflow-y-auto relative">
           {renderContent()}
 

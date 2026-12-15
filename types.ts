@@ -2351,9 +2351,27 @@ export interface OutboundTemplate {
   name: string;
   remark: string;
   
+// 外呼限制范围与禁呼识别配置。
+export type OutboundRestrictionScope = 'auto_outbound' | 'manual_outbound';
+
+export type CallRestrictionDuration =
+  | { unit: 'permanent' }
+  | { unit: 'minute' | 'hour' | 'day' | 'week' | 'month' | 'year'; amount: number };
+
+// 禁呼识别：通话中客户明确拒绝后续来电时，把号码写入所选限制呼叫名单。
+// listIds 与模板的 blacklistIds 分开：前者决定"识别的号码写到哪里"，后者决定"拨号前拦哪些号码"，
+// 两件事共用同一批名单，但可以各选各的。
+export interface OutboundRefusalDetection {
+  duration?: CallRestrictionDuration;
+  enabled: boolean;
+  listIds?: string[]; // 历史配置没有该字段时按模板的限制呼叫名单处理
+  scopes: OutboundRestrictionScope[];
+}
+
   // Dialing Settings
   ivrMode: boolean; // IVR模式开关
-  outboundMode: 'ai_bot' | 'predictive' | 'preview'; // 外呼模式
+  outboundMode: 'ai_bot' | 'predictive' | 'preview' | 'predictive_ivr' | 'ivr_only'; // 外呼模式
+  ivrFlowId?: string;
   botConfigId?: string; // 关联机器人
   botName?: string;
   botVersion?: string;
@@ -2369,6 +2387,8 @@ export interface OutboundTemplate {
   botConcurrency: number; // 机器人并发
   
   // Call Options
+  blacklistIds?: string[]; // 兼容历史单名单配置，多选时存储全部名单 ID。
+  refusalDetection?: OutboundRefusalDetection;
   maxRingDuration: number;
   callValidDuration?: number; // 通话有效性判定时长
   retryStrategy: 'first_priority' | 'retry_priority'; // 首呼优先 vs 重呼优先
@@ -2384,6 +2404,7 @@ export interface OutboundTask {
   totalContacts: number;
   executedCount: number;
   connectedCount: number; // 客户接听
+  templateSnapshot?: OutboundTemplate;
   unansweredCount: number;
   seatAnsweredCount: number;
   retryCount: number;
@@ -2392,6 +2413,7 @@ export interface OutboundTask {
   startType: 'manual' | 'scheduled' | 'periodic';
   endTime?: string;
   priority: number;
+  answeredNumberCount?: number;
   stopOnEmpty: boolean;
   
   contactListIds: string[]; // Associated contact lists

@@ -263,8 +263,11 @@ dist/docs/：与主系统一起部署的 /docs 子页面
 
 | 文件 | 职责 |
 | --- | --- |
-| `components/outbound/OutboundTemplates.tsx` | 管理外呼模板，并关联机器人。 |
+| `components/outbound/OutboundWorkspace.tsx` | 组织外呼任务、模板与操作日志标签，共用任务和模板数据。 |
+| `components/outbound/OutboundTemplates.tsx` | 在页内管理外呼模板，并按外呼模式关联机器人或演示 IVR。 |
 | `components/outbound/OutboundTasks.tsx` | 管理外呼任务列表。 |
+| `components/settings/CallRestrictions.tsx` | 管理限制呼入和限制呼出名单，支持按号码与来源筛选、分页和编辑。 |
+| `components/settings/callRestrictionsData.ts` | 定义限制名单、号码及来源，演示数据由 `App.tsx` 提供给设置页和模板。 |
 | `components/outbound/OutboundTaskDetail.tsx` | 展示单个外呼任务详情和状态操作。 |
 | `components/outbound/ContactLists.tsx` | 管理外呼联系单。 |
 | `components/marketing/CampaignManager.tsx` | 管理营销活动的目标人群规则、排除人群规则、触发规则、语音话术、关联 Flow 和效果统计。 |
