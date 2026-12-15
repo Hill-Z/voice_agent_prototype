@@ -2346,11 +2346,6 @@ export interface ContactList {
   records?: ContactRecord[];
 }
 
-export interface OutboundTemplate {
-  id: string;
-  name: string;
-  remark: string;
-  
 // 外呼限制范围与禁呼识别配置。
 export type OutboundRestrictionScope = 'auto_outbound' | 'manual_outbound';
 
@@ -2368,6 +2363,11 @@ export interface OutboundRefusalDetection {
   scopes: OutboundRestrictionScope[];
 }
 
+export interface OutboundTemplate {
+  id: string;
+  name: string;
+  remark: string;
+  
   // Dialing Settings
   ivrMode: boolean; // IVR模式开关
   outboundMode: 'ai_bot' | 'predictive' | 'preview' | 'predictive_ivr' | 'ivr_only'; // 外呼模式
@@ -2382,13 +2382,13 @@ export interface OutboundRefusalDetection {
   
   executionTimeId: string; // 关联工作时间ID
   blacklistId: string; // 关联黑名单ID
+  blacklistIds?: string[]; // 兼容历史单名单配置，多选时存储全部名单 ID。
+  refusalDetection?: OutboundRefusalDetection;
   
   taskConcurrency: number; // 任务并发
   botConcurrency: number; // 机器人并发
   
   // Call Options
-  blacklistIds?: string[]; // 兼容历史单名单配置，多选时存储全部名单 ID。
-  refusalDetection?: OutboundRefusalDetection;
   maxRingDuration: number;
   callValidDuration?: number; // 通话有效性判定时长
   retryStrategy: 'first_priority' | 'retry_priority'; // 首呼优先 vs 重呼优先
@@ -2399,21 +2399,21 @@ export interface OutboundTask {
   name: string;
   status: 'running' | 'paused' | 'completed' | 'draft' | 'stopped';
   templateId: string;
+  templateSnapshot?: OutboundTemplate;
   
   // Stats
   totalContacts: number;
   executedCount: number;
   connectedCount: number; // 客户接听
-  templateSnapshot?: OutboundTemplate;
   unansweredCount: number;
   seatAnsweredCount: number;
   retryCount: number;
+  answeredNumberCount?: number;
   
   // Config
   startType: 'manual' | 'scheduled' | 'periodic';
   endTime?: string;
   priority: number;
-  answeredNumberCount?: number;
   stopOnEmpty: boolean;
   
   contactListIds: string[]; // Associated contact lists

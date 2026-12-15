@@ -451,7 +451,6 @@ const INITIAL_EXTRACTION_CONFIGS: ExtractionConfig[] = [
     responseMapping: [
       { key: 'current_order_id', path: '$.data.order_id' },
       { key: 'car_info', path: '$.data.car_model' },
-  const [restrictionLists, setRestrictionLists] = useState<CallRestrictionList[]>(INITIAL_CALL_RESTRICTION_LISTS);
       { key: 'driver_name', path: '$.data.driver_name' }
     ]
   },
@@ -486,6 +485,7 @@ const publishedRateOf = (robotId: string): Pick<BotConfiguration, 'billingRateSn
 
 export default function App() {
   const [activeMenu, setActiveMenu] = useState('机器人配置');
+  const [restrictionLists, setRestrictionLists] = useState<CallRestrictionList[]>(INITIAL_CALL_RESTRICTION_LISTS);
   const [selectedCallRecordId, setSelectedCallRecordId] = useState<string | null>(null);
   const [bots, setBots] = useState<BotConfiguration[]>([
     { ...DIDI_BOT, ...publishedRateOf('bot_didi_demo'), currentVersion: '草稿', currentVersionType: 'draft', onlineVersion: 'V1.8', versionChangeSummary: ['提示词', '流程', '对话策略'] },
@@ -526,9 +526,6 @@ export default function App() {
        transitionPhrases: bot.transitionPhrases ?? DEFAULT_TRANSITION_PHRASES,
        variables: bot.variables && bot.variables.length > 0 ? bot.variables : DEFAULT_SYSTEM_VARIABLES,
        welcomeMessageInterruptible: bot.welcomeMessageInterruptible ?? true,
-      case '限制呼叫名单':
-        return <CallRestrictions lists={restrictionLists} setLists={setRestrictionLists}
-          onOpenCallRecord={(callId) => { setSelectedCallRecordId(callId); setActiveMenu('通话记录'); }} />;
        transferIntentThreshold: bot.transferIntentThreshold ?? 1,
        hangupIntentThreshold: bot.hangupIntentThreshold ?? 1,
     };
@@ -563,6 +560,9 @@ export default function App() {
     switch (activeMenu) {
       case '号码管理':
         return <NumberManagement />;
+      case '限制呼叫名单':
+        return <CallRestrictions lists={restrictionLists} setLists={setRestrictionLists}
+          onOpenCallRecord={(callId) => { setSelectedCallRecordId(callId); setActiveMenu('通话记录'); }} />;
       case 'IVR管理':
         return <IVRManager bots={bots} />;
       case '地理组合':
@@ -636,10 +636,6 @@ export default function App() {
       case '通信网关':
         return <GatewayCenter />;
       case '监控报表':
-          {/* 往返系统设置和外呼模板时保留当前模板与任务。 */}
-          <div hidden={activeMenu !== '外呼任务列表'} className="min-h-full">
-            <OutboundWorkspace bots={bots} restrictionLists={restrictionLists} />
-          </div>
         return <MonitoringReport />;
       case '实时监控':
         return <RealtimeMonitoringPage />;
@@ -674,6 +670,10 @@ export default function App() {
       <div className="flex-1 flex flex-col min-w-0">
         <Header title={activeMenu === '机器人配置' ? (view === 'LIST' ? "机器人列表" : editingBot?.name || "配置详情") : activeMenu === '外呼任务列表' ? '外呼任务' : activeMenu} />
         <main className="flex-1 overflow-y-auto relative">
+          {/* 往返系统设置和外呼模板时保留当前模板与任务。 */}
+          <div hidden={activeMenu !== '外呼任务列表'} className="min-h-full">
+            <OutboundWorkspace bots={bots} restrictionLists={restrictionLists} />
+          </div>
           {renderContent()}
 
           {versionBot && (
